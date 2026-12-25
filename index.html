@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سعيد - كورس لتعلم البرمجة</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#000;color:#fff;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:12px;gap:10px;text-align:center}
+#banner{width:min(96vw,620px);background:linear-gradient(90deg,#FFD60A,#ff9f1a);color:#000;font-size:22px;font-weight:bold;padding:10px;border-radius:14px;z-index:5}
+#stage{position:relative;width:min(96vw,620px);height:68dvh;background:#0d1117;border:1px solid #30363d;border-radius:16px;overflow:hidden}
+#top{background:#161b22;padding:10px 14px;font-family:monospace;display:flex;gap:8px;align-items:center;text-align:left;position:relative;z-index:3}
+.dot{width:12px;height:12px;border-radius:50%}
+#code{position:absolute;left:0;right:0;top:42px;bottom:0;padding:16px;overflow-y:auto;text-align:left;direction:ltr;white-space:pre-wrap;word-break:break-word;font-family:Consolas,monospace;font-size:15px;line-height:1.5;color:#e6edf3;transition:opacity 1s}
+#stage.done #code{opacity:.28}
+.cursor{display:inline-block;width:9px;height:18px;background:#7CFC00;vertical-align:-3px;animation:blink .6s infinite}
+@keyframes blink{50%{opacity:0}}
+#result{position:absolute;inset:42px 0 0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:2;animation:pop .7s ease;pointer-events:none}
+@keyframes pop{from{transform:scale(.55);opacity:0}to{transform:scale(1);opacity:1}}
+#clock{position:relative;width:min(78vw,380px);aspect-ratio:1;border:9px solid gold;border-radius:50%;background:rgba(0,0,0,.45);box-shadow:0 0 40px rgba(255,215,0,.55),inset 0 0 40px rgba(0,0,0,.7)}
+.num{position:absolute;transform:translate(-50%,-50%);font-size:27px;font-weight:bold;text-shadow:0 0 8px #000}
+.hand{position:absolute;left:50%;bottom:50%;transform-origin:50% 100%;border-radius:10px;box-shadow:0 0 8px #000}
+#hour{width:12px;height:27%;background:#fff;margin-left:-6px}
+#min{width:8px;height:38%;background:cyan;margin-left:-4px}
+#sec{width:3px;height:44%;background:red;margin-left:-1.5px}
+#center{position:absolute;left:50%;top:50%;width:22px;height:22px;background:gold;border-radius:50%;transform:translate(-50%,-50%)}
+#digital{font-size:40px;font-weight:bold;color:cyan;font-family:monospace;text-shadow:0 0 12px #000}
+button{border:0;padding:13px 24px;border-radius:30px;font-size:17px;font-weight:bold;cursor:pointer;background:#22c55e;color:#fff}
+#pauseBtn{background:#f59e0b;color:#000}
+</style>
+</head>
+<body>
+<div id="banner">👑 سعيد - كورس لتعلم البرمجة 🐍</div>
+
+<div id="stage">
+  <div id="top">
+    <span class="dot" style="background:#ff5f57"></span>
+    <span class="dot" style="background:#febc2e"></span>
+    <span class="dot" style="background:#28c840"></span>
+    <span>clock.py</span>
+  </div>
+  <div id="code"><span id="text"></span><span class="cursor" id="cursor"></span></div>
+  <div id="result">
+    <div id="clock">
+      <div class="hand" id="hour"></div>
+      <div class="hand" id="min"></div>
+      <div class="hand" id="sec"></div>
+      <div id="center"></div>
+    </div>
+    <div id="digital">00:00:00</div>
+  </div>
+</div>
+
+<div>
+  <button onclick="startTyping()">▶ ابدأ من الأول</button>
+  <button id="pauseBtn" onclick="togglePause()">⏸ وقف</button>
+</div>
+
+<script>
+var pythonCode = `import time
+import tkinter as tk
+from math import sin, cos, radians
+
+window = tk.Tk()
+window.title("tk")
+canvas = tk.Canvas(window, width=500, height=500, bg="black")
+canvas.pack()
+
+def hand(angle, length, width, color):
+    x = 250 + length * sin(radians(angle))
+    y = 250 - length * cos(radians(angle))
+    canvas.create_line(250, 250, x, y, width=width, fill=color)
+
+def tick():
+    now = time.localtime()
+    canvas.delete("all")
+    canvas.create_oval(30, 30, 470, 470, outline="gold", width=8)
+    hand(now.tm_hour * 30 + now.tm_min / 2, 110, 12, "white")
+    hand(now.tm_min * 6, 160, 8, "cyan")
+    hand(now.tm_sec * 6, 190, 3, "red")
+    window.after(200, tick)
+
+tick()
+window.mainloop()`;
+
+var stage=document.getElementById('stage');
+var textEl=document.getElementById('text');
+var codeEl=document.getElementById('code');
+var cursor=document.getElementById('cursor');
+var result=document.getElementById('result');
+var pauseBtn=document.getElementById('pauseBtn');
+var i=0,timer=null,audio=null,paused=false,started=false;
+
+var clock=document.getElementById('clock');
+for(var n=1;n<=12;n++){
+  var a=n*30*Math.PI/180;
+  var d=document.createElement('div');
+  d.className='num';d.textContent=n;
+  d.style.left=(50+41*Math.sin(a))+'%';
+  d.style.top=(50-41*Math.cos(a))+'%';
+  clock.appendChild(d);
+}
+function pad(x){return (x<10?'0':'')+x;}
+function tickClock(){
+  var now=new Date();
+  var s=now.getSeconds()+now.getMilliseconds()/1000;
+  var m=now.getMinutes()+s/60;
+  var h=(now.getHours()%12)+m/60;
+  document.getElementById('sec').style.transform='rotate('+(s*6)+'deg)';
+  document.getElementById('min').style.transform='rotate('+(m*6)+'deg)';
+  document.getElementById('hour').style.transform='rotate('+(h*30)+'deg)';
+  document.getElementById('digital').textContent=
+    pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
+}
+setInterval(tickClock,50);tickClock();
+
+function keySound(ch){
+  if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();
+  if(audio.state==='suspended')audio.resume();
+  var t=audio.currentTime;
+  var buffer=audio.createBuffer(1,audio.sampleRate*0.04,audio.sampleRate);
+  var data=buffer.getChannelData(0);
+  for(var j=0;j<data.length;j++)
+    data[j]=(Math.random()*2-1)*Math.pow(1-j/data.length,2.5);
+  var noise=audio.createBufferSource();noise.buffer=buffer;
+  var filter=audio.createBiquadFilter();
+  filter.type='bandpass';
+  filter.frequency.value=ch==='\n'?900:ch===' '?600:1900+Math.random()*1300;
+  var gain=audio.createGain();
+  gain.gain.setValueAtTime(0.5,t);
+  gain.gain.exponentialRampToValueAtTime(0.001,t+0.04);
+  noise.connect(filter);filter.connect(gain);gain.connect(audio.destination);
+  noise.start(t);
+}
+
+function typeNext(){
+  if(paused)return;
+  if(i>=pythonCode.length){
+    started=false;
+    cursor.style.display='none';
+    setTimeout(function(){
+      stage.classList.add('done');
+      result.style.display='flex';
+    },500);
+    return;
+  }
+  for(var k=0;k<2 && i<pythonCode.length;k++){
+    textEl.textContent+=pythonCode[i];i++;
+  }
+  keySound(pythonCode[i-1]);
+  codeEl.scrollTop=codeEl.scrollHeight;
+  timer=setTimeout(typeNext,40);
+}
+
+function startTyping(){
+  clearTimeout(timer);
+  i=0;textEl.textContent='';
+  paused=false;started=true;
+  pauseBtn.textContent='⏸ وقف';
+  cursor.style.display='inline-block';
+  stage.classList.remove('done');
+  result.style.display='none';
+  keySound(' ');
+  timer=setTimeout(typeNext,400);
+}
+
+function togglePause(){
+  if(!started)return;
+  paused=!paused;
+  if(paused){
+    clearTimeout(timer);
+    pauseBtn.textContent='▶ كمل';
+  }else{
+    pauseBtn.textContent='⏸ وقف';
+    keySound(' ');
+    timer=setTimeout(typeNext,200);
+  }
+}
+</script>
+</body>
+</html>
